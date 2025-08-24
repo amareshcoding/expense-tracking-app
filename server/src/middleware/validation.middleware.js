@@ -40,6 +40,39 @@ export const loginValidation = [
   body('password').trim().notEmpty().withMessage('Password is required'),
 ];
 
+export const createTagValidation = [
+  body('name')
+    .trim()
+    .notEmpty()
+    .withMessage('Tag name is required')
+    .custom((value) => {
+      if (!value.startsWith('#')) {
+        throw new Error('Tag name must start with #');
+      }
+      // Ensure there's at least one character after #
+      if (value.length < 2) {
+        throw new Error('Tag name must contain characters after #');
+      }
+      return true;
+    }),
+
+  body('color')
+    .optional()
+    .isHexColor()
+    .withMessage('Color must be a valid hex color code'),
+
+  body('description')
+    .optional()
+    .trim()
+    .isLength({ max: 200 })
+    .withMessage('Description must not exceed 200 characters'),
+
+  body('isGlobal')
+    .optional()
+    .isBoolean()
+    .withMessage('isGlobal must be a boolean value'),
+];
+
 export const validate = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {

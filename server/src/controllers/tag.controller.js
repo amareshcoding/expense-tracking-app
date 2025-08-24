@@ -1,104 +1,143 @@
 import Tag from '../models/tag.model.js';
+import {
+  ValidationError,
+  NotFoundError,
+  ConflictError,
+  ForbiddenError,
+} from '../errors/app-error.js';
+import { catchAsync } from '../errors/catch-async.js';
+import logger from '../helper/logger.js';
 
-// Get all tags for the user
-export const getTags = async (req, res) => {
-  try {
-    const tags = await Tag.find({ user: req.user.id });
-    res.json(tags);
-  } catch (error) {
-    res.status(500).json({ message: 'Server error' });
+// Get all tags (both global and user-specific)
+export const getTags = catchAsync(async (req, res) => {
+  const tags = await Tag.find({
+    $or: [{ isGlobal: true }, { user: req.user.id }],
+  }).sort({ isGlobal: -1, name: 1 }); // Global tags first, then alphabetically
+  res.json(tags);
+});
+
+// Create a new tag (admin for global, user for personal)
+export const createTag = catchAsync(async (req, res) => {
+  const { name, color, description, isGlobal = false } = req.body;
+
+  // Only admins can create global tags
+  if (isGlobal && !req.user.isAdmin) {
+    throw ForbiddenError('Only admins can create global tags');
   }
-};
 
-// Create a new tag
-export const createTag = async (req, res) => {
-  try {
-    const { name, color } = req.body;
+  // Check if tag already exists (global or user-specific)
+  const existingTag = await Tag.findOne({
+    name: name.trim(),
+    $or: [{ isGlobal: true }, { user: req.user.id }],
+  });
 
-    if (!name) {
-      return res.status(400).json({ message: 'Please provide a tag name' });
-    }
+  if (existingTag) {
+    throw ConflictError('Tag already exists');
+  }
 
-    // Check if tag already exists for this user
+  const tag = await Tag.create({
+    name: name.trim(),
+    color,
+    description: description?.trim(),
+    isGlobal,
+    user: isGlobal ? undefined : req.user.id,
+  });
+
+  logger.info(`New ${isGlobal ? 'global' : 'user'} tag created: ${tag.name}`);
+  res.status(201).json(tag);
+});
+
+// Update a tag
+export const updateTag = catchAsync(async (req, res) => {
+  const { id } = req.params;
+  const { name, color, description } = req.body;
+
+  const tag = await Tag.findById(id);
+  if (!tag) {
+    throw NotFoundError('Tag not found');
+  }
+
+  // Check permissions
+  if (tag.isGlobal && !req.user.isAdmin) {
+    throw ForbiddenError('Only admins can update global tags');
+  }
+  if (!tag.isGlobal && tag.user.toString() !== req.user.id) {
+    throw ForbiddenError('You can only update your own tags');
+  }
+
+  if (name) {
+    // Check if the new name already exists
     const existingTag = await Tag.findOne({
       name: name.trim(),
-      user: req.user.id,
+      _id: { $ne: id },
+      $or: [{ isGlobal: tag.isGlobal }, { user: req.user.id }],
     });
 
     if (existingTag) {
-      return res.status(400).json({ message: 'Tag already exists' });
+      throw new ConflictError('Tag name already exists');
     }
+  }
 
-    const tag = await Tag.create({
-      name: name.trim(),
+  const updatedTag = await Tag.findByIdAndUpdate(
+    id,
+    {
+      name: name?.trim(),
       color,
-      user: req.user.id,
-    });
+      description: description?.trim(),
+    },
+    { new: true }
+  );
 
-    res.status(201).json(tag);
-  } catch (error) {
-    res.status(500).json({ message: 'Server error' });
-  }
-};
-
-// Update a tag
-export const updateTag = async (req, res) => {
-  try {
-    const tag = await Tag.findById(req.params.id);
-
-    if (!tag) {
-      return res.status(404).json({ message: 'Tag not found' });
-    }
-
-    // Check ownership
-    if (tag.user.toString() !== req.user.id) {
-      return res.status(401).json({ message: 'User not authorized' });
-    }
-
-    const { name } = req.body;
-    if (name) {
-      // Check if the new name already exists for another tag
-      const existingTag = await Tag.findOne({
-        name: name.trim(),
-        user: req.user.id,
-        _id: { $ne: req.params.id },
-      });
-
-      if (existingTag) {
-        return res.status(400).json({ message: 'Tag name already exists' });
-      }
-    }
-
-    const updatedTag = await Tag.findByIdAndUpdate(
-      req.params.id,
-      { ...req.body, name: req.body.name?.trim() },
-      { new: true }
-    );
-
-    res.json(updatedTag);
-  } catch (error) {
-    res.status(500).json({ message: 'Server error' });
-  }
-};
+  logger.info(`Tag updated: ${updatedTag.name}`);
+  res.json(updatedTag);
+});
 
 // Delete a tag
-export const deleteTag = async (req, res) => {
-  try {
-    const tag = await Tag.findById(req.params.id);
+export const deleteTag = catchAsync(async (req, res) => {
+  const { id } = req.params;
 
-    if (!tag) {
-      return res.status(404).json({ message: 'Tag not found' });
-    }
-
-    // Check ownership
-    if (tag.user.toString() !== req.user.id) {
-      return res.status(401).json({ message: 'User not authorized' });
-    }
-
-    await tag.deleteOne();
-
-    res.json({ id: req.params.id });
-  } catch (error) {
-    res.status(500).json({ message: 'Server error' });
+  const tag = await Tag.findById(id);
+  if (!tag) {
+    throw NotFoundError('Tag not found');
   }
-};
+
+  // Check permissions
+  if (tag.isGlobal && !req.user.isAdmin) {
+    throw new AuthorizationError('Only admins can delete global tags');
+  }
+  if (!tag.isGlobal && tag.user.toString() !== req.user.id) {
+    throw new AuthorizationError('You can only delete your own tags');
+  }
+
+  await tag.deleteOne();
+  logger.info(`${tag.isGlobal ? 'Global' : 'User'} tag deleted: ${tag.name}`);
+  res.json({ id });
+});
+
+// Search tags by name
+export const searchTags = catchAsync(async (req, res) => {
+  const { query } = req.query;
+
+  if (!query) {
+    throw ValidationError('Search query is required');
+  }
+
+  // Create case-insensitive regex for partial matches
+  const searchRegex = new RegExp(query.trim(), 'i');
+
+  // Search in both global tags and user's tags
+  const tags = await Tag.find({
+    name: searchRegex,
+    $or: [{ isGlobal: true }, { user: req.user.id }],
+  })
+    .sort({ isGlobal: -1, name: 1 }) // Global tags first, then alphabetically
+    .select('name color description isGlobal'); // Only return necessary fields
+
+  // Add a flag if the tag matches exactly (useful for tag creation UI)
+  const tagsWithExactMatch = tags.map((tag) => ({
+    ...tag.toObject(),
+    exactMatch: tag.name.toLowerCase() === query.trim().toLowerCase(),
+  }));
+
+  res.json(tagsWithExactMatch);
+});
