@@ -18,6 +18,32 @@ import {
   getClearCookieOptions,
 } from '../helper/cookie.helper.js';
 
+// Handle Google OAuth callback
+export const googleAuthCallback = catchAsync(async (req, res) => {
+  try {
+    const user = req.user; // Passport puts the authenticated user here
+
+    // Generate tokens
+    const accessToken = generateAccessToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+    const refreshTokenHash = await hashToken(refreshToken);
+
+    // Save refresh token hash
+    user.refreshTokenHash = refreshTokenHash;
+    await user.save();
+
+    // Set cookies
+    res.cookie('accessToken', accessToken, getAccessTokenCookieOptions());
+    res.cookie('refreshToken', refreshToken, getRefreshTokenCookieOptions());
+
+    // Redirect to frontend with success
+    res.redirect(`${process.env.FRONTEND_URL}/login/success`);
+  } catch (error) {
+    logger.error('Google auth callback error:', error);
+    res.redirect(`${process.env.FRONTEND_URL}/login/error`);
+  }
+});
+
 // Register user
 export const registerUser = catchAsync(async (req, res) => {
   const { name, email, password } = req.body;

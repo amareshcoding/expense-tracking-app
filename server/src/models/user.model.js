@@ -12,13 +12,24 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: true,
+      required: function () {
+        return !this.googleId; // Password is required only if not using Google auth
+      },
     },
     name: {
       type: String,
       required: true,
     },
     refreshTokenHash: {
+      type: String,
+      default: null,
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+    picture: {
       type: String,
       default: null,
     },
