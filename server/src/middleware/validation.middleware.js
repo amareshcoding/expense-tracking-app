@@ -5,7 +5,7 @@ export const registerValidation = [
     .trim()
     .notEmpty()
     .withMessage('Name is required')
-    .isLength({ min: 2 })
+    .isLength({ min: 3 }) // Minimum length of 3 characters
     .withMessage('Name must be at least 2 characters long'),
 
   body('email')
@@ -14,15 +14,16 @@ export const registerValidation = [
     .withMessage('Email is required')
     .isEmail()
     .withMessage('Please provide a valid email')
-    .normalizeEmail(),
+    // .normalizeEmail(), // Sanitize email
+    .toLowerCase(),
 
   body('password')
     .trim()
     .notEmpty()
     .withMessage('Password is required')
-    .isLength({ min: 8 })
+    .isLength({ min: 8 }) // Minimum length of 8 characters
     .withMessage('Password must be at least 8 characters long')
-    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/)
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/) // At least one uppercase, one lowercase, one number and one special character
     .withMessage(
       'Password must contain at least one uppercase letter, one lowercase letter, one number and one special character'
     ),
@@ -35,7 +36,7 @@ export const loginValidation = [
     .withMessage('Email is required')
     .isEmail()
     .withMessage('Please provide a valid email')
-    .normalizeEmail(),
+    .toLowerCase(),
 
   body('password').trim().notEmpty().withMessage('Password is required'),
 ];

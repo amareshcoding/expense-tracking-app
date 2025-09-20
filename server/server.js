@@ -12,6 +12,7 @@ import apiRoutes from './src/routes/index.js';
 import logger, { requestLogger } from './src/helper/logger.js';
 import { errorHandler } from './src/errors/error-handler.js';
 import passport from './src/config/passport.js';
+import redisClient, { checkRedisConnection } from './src/config/redis.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -65,7 +66,9 @@ const server = app.listen(PORT, async () => {
   try {
     // Connect to database
     await connectDB();
-    logger.info('MongoDB Connected Successfully');
+
+    // Check Redis connection
+    await checkRedisConnection()
     logger.info(`Server running on port ${PORT}`);
   } catch (error) {
     logger.error('Failed to start server:', error);
@@ -96,8 +99,17 @@ process.on('uncaughtException', (err) => {
 // Graceful shutdown on SIGTERM
 process.on('SIGTERM', () => {
   logger.info('SIGTERM received. Performing graceful shutdown...');
-  server.close(() => {
-    logger.info('Server closed gracefully');
-    process.exit(0);
-  });
+
+  Promise.all([
+    redisClient.quit(),
+    new Promise((resolve) => server.close(resolve)),
+  ])
+    .then(() => {
+      logger.info('Redis connection and server closed gracefully');
+      process.exit(0);
+    })
+    .catch((err) => {
+      logger.error('Error during graceful shutdown:', err);
+      process.exit(1);
+    });
 });
