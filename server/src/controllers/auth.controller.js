@@ -46,7 +46,7 @@ export const googleAuthCallback = catchAsync(async (req, res) => {
 
 // Register user
 export const registerUser = catchAsync(async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, isAdmin } = req.body;
 
   if (!name || !email || !password) {
     throw ValidationError('Please add all fields');
@@ -57,7 +57,12 @@ export const registerUser = catchAsync(async (req, res) => {
     throw ConflictError('User already exists');
   }
 
-  const user = await User.create({ name, email, password });
+  const user = await User.create({
+    name,
+    email,
+    password,
+    role: isAdmin ? 'admin' : 'user',
+  });
 
   const accessToken = generateAccessToken(user._id);
   const refreshToken = generateRefreshToken(user._id);

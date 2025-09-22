@@ -1,4 +1,5 @@
 import Tag from '../models/tag.model.js';
+import { deleteCacheByPattern } from '../config/redis.js';
 import {
   ValidationError,
   NotFoundError,
@@ -21,8 +22,12 @@ export const createTag = catchAsync(async (req, res) => {
   const { name, color, description, isGlobal = false } = req.body;
 
   // Only admins can create global tags
-  if (isGlobal && !req.user.isAdmin) {
+  if (isGlobal && !req.user.isAdmin()) {
     throw ForbiddenError('Only admins can create global tags');
+  }
+
+  if (req.user.isAdmin() && !isGlobal) {
+    throw ValidationError('Admin users must create global tags');
   }
 
   // Check if tag already exists (global or user-specific)
@@ -43,6 +48,9 @@ export const createTag = catchAsync(async (req, res) => {
     user: isGlobal ? undefined : req.user.id,
   });
 
+  // Invalidate all tag-related caches
+  await deleteCacheByPattern('tags:*');
+
   logger.info(`New ${isGlobal ? 'global' : 'user'} tag created: ${tag.name}`);
   res.status(201).json(tag);
 });
@@ -58,9 +66,14 @@ export const updateTag = catchAsync(async (req, res) => {
   }
 
   // Check permissions
-  if (tag.isGlobal && !req.user.isAdmin) {
+  if (tag.isGlobal && !req.user.isAdmin()) {
     throw ForbiddenError('Only admins can update global tags');
   }
+
+  if (req.user.isAdmin() && !tag.isGlobal) {
+    throw ValidationError('Admin users can only update global tags');
+  }
+
   if (!tag.isGlobal && tag.user.toString() !== req.user.id) {
     throw ForbiddenError('You can only update your own tags');
   }
@@ -74,7 +87,7 @@ export const updateTag = catchAsync(async (req, res) => {
     });
 
     if (existingTag) {
-      throw new ConflictError('Tag name already exists');
+      throw ConflictError('Tag name already exists');
     }
   }
 
@@ -87,6 +100,9 @@ export const updateTag = catchAsync(async (req, res) => {
     },
     { new: true }
   );
+
+  // Invalidate all tag-related caches
+  await deleteCacheByPattern('tags:*');
 
   logger.info(`Tag updated: ${updatedTag.name}`);
   res.json(updatedTag);
@@ -102,16 +118,25 @@ export const deleteTag = catchAsync(async (req, res) => {
   }
 
   // Check permissions
-  if (tag.isGlobal && !req.user.isAdmin) {
-    throw new AuthorizationError('Only admins can delete global tags');
+  if (tag.isGlobal && !req.user.isAdmin()) {
+    throw ForbiddenError('Only admins can delete global tags');
   }
+
+  if (req.user.isAdmin() && !tag.isGlobal) {
+    throw ValidationError('Admin users can only delete global tags');
+  }
+
   if (!tag.isGlobal && tag.user.toString() !== req.user.id) {
-    throw new AuthorizationError('You can only delete your own tags');
+    throw ForbiddenError('You can only delete your own tags');
   }
 
   await tag.deleteOne();
+
+  // Invalidate all tag-related caches
+  await deleteCacheByPattern('tags:*');
+
   logger.info(`${tag.isGlobal ? 'Global' : 'User'} tag deleted: ${tag.name}`);
-  res.json({ id });
+  res.json({ message: 'Tag deleted successfully' });
 });
 
 // Search tags by name

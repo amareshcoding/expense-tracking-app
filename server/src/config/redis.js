@@ -3,7 +3,7 @@ import logger from '../helper/logger.js';
 import { CONSTS } from '../helper/consts.js';
 
 // Create Redis client
-const redisClient = new Redis({
+export const redisClient = new Redis({
   host: process.env.REDIS_HOST,
   port: process.env.REDIS_PORT,
   password: process.env.REDIS_PASSWORD,
@@ -95,6 +95,7 @@ export const deleteCacheByPattern = async (pattern) => {
     const keys = await redisClient.keys(pattern);
     if (keys.length > 0) {
       await redisClient.del(keys);
+      logger.debug(`Deleted cache keys matching pattern: ${pattern}`);
     }
   } catch (error) {
     logger.error('Redis Delete Pattern Error:', error);

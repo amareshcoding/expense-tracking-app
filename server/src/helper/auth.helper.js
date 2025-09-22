@@ -9,13 +9,13 @@ export const hashToken = (token) => {
 // Generate Access Token (short-lived)
 export const generateAccessToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_ACCESS_SECRET, {
-    expiresIn: '15m', // 15 minutes
+    expiresIn: process.env.JWT_ACCESS_EXPIRE,
   });
 };
 
 // Generate Refresh Token (long-lived)
 export const generateRefreshToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_REFRESH_SECRET, {
-    expiresIn: '7d', // 7 days
+    expiresIn: process.env.JWT_REFRESH_EXPIRE,
   });
 };

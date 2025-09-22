@@ -68,7 +68,8 @@ const server = app.listen(PORT, async () => {
     await connectDB();
 
     // Check Redis connection
-    await checkRedisConnection()
+    await checkRedisConnection();
+    
     logger.info(`Server running on port ${PORT}`);
   } catch (error) {
     logger.error('Failed to start server:', error);

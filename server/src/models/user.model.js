@@ -33,6 +33,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    role: {
+      type: String,
+      enum: ['user', 'admin'],
+      default: 'user',
+    },
   },
   {
     timestamps: true,
@@ -56,6 +61,11 @@ userSchema.pre('save', async function (next) {
 // Method to compare password
 userSchema.methods.comparePassword = async function (userPassword) {
   return bcrypt.compare(userPassword, this.password);
+};
+
+// Method to check if user is admin
+userSchema.methods.isAdmin = function () {
+  return this.role === 'admin';
 };
 
 const User = mongoose.model('User', userSchema);
