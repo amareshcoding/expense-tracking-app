@@ -7,7 +7,7 @@ import {
 } from '../errors/app-error.js';
 import { catchAsync } from '../errors/catch-async.js';
 import logger from '../helper/logger.js';
-import { deleteCacheByPattern } from '../config/redis.js';
+import { deleteCacheByPattern } from '../helper/cache.js';
 
 // Get all categories (both global and user-specific)
 export const getCategories = catchAsync(async (req, res) => {

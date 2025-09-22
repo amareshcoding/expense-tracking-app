@@ -11,17 +11,25 @@ import {
   createCategoryValidation,
   validate,
 } from '../middleware/validation.middleware.js';
+import { cacheMiddleware } from '../middleware/cache.middleware.js';
+import { REDIS } from '../helper/consts.js';
 
 const router = express.Router();
 
+// Apply authentication first
 router.use(protect);
 
-// Search endpoint should be before the main routes to avoid conflicts with other endpoints
-router.get('/search', searchCategories);
+// Search endpoint with caching
+router.get(
+  '/search',
+  cacheMiddleware('categories:search', REDIS.CACHE_SHORT),
+  searchCategories
+);
 
+// Main routes with appropriate caching
 router
   .route('/')
-  .get(getCategories)
+  .get(cacheMiddleware('categories', REDIS.CACHE_LONG), getCategories)
   .post(createCategoryValidation, validate, createCategory);
 
 router.route('/:id').put(updateCategory).delete(deleteCategory);

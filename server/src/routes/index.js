@@ -4,7 +4,6 @@ import {
   authLimiter,
   apiLimiter,
 } from '../middleware/rate-limit.middleware.js';
-import { cacheMiddleware } from '../middleware/cache.middleware.js';
 import authRoutes from './auth.routes.js';
 import expenseRoutes from './expense.routes.js';
 import categoryRoutes from './category.routes.js';
@@ -21,20 +20,17 @@ router.use('/auth', authLimiter, authRoutes); // Stricter limits for auth routes
 router.use(
   '/expenses',
   apiLimiter,
-  cacheMiddleware('expenses', REDIS.CACHE_SHORT), // Short cache for expenses
-  expenseRoutes
+  expenseRoutes // Cache middleware is configured in expense.routes.js
 );
 router.use(
   '/categories',
   apiLimiter,
-  cacheMiddleware('categories', REDIS.CACHE_LONG), // Longer cache for categories
-  categoryRoutes
+  categoryRoutes // Cache middleware is configured in category.routes.js
 );
 router.use(
   '/tags',
   apiLimiter,
-  cacheMiddleware('tags', REDIS.CACHE_MEDIUM), // Medium cache for tags
-  tagRoutes
+  tagRoutes // Cache middleware is configured in tag.routes.js
 );
 
 export default router;

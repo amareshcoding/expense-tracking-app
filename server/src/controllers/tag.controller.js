@@ -1,5 +1,5 @@
 import Tag from '../models/tag.model.js';
-import { deleteCacheByPattern } from '../config/redis.js';
+import { deleteCacheByPattern } from '../helper/cache.js';
 import {
   ValidationError,
   NotFoundError,

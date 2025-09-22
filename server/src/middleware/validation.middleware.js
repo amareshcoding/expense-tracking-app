@@ -106,6 +106,100 @@ export const createTagValidation = [
     .withMessage('isGlobal must be a boolean value'),
 ];
 
+export const createExpenseValidation = [
+  body('amount')
+    .notEmpty()
+    .withMessage('Amount is required')
+    .isFloat({ min: 0.01 })
+    .withMessage('Amount must be a positive number')
+    .custom((value) => {
+      // Ensure no more than 2 decimal places
+      if (value.toString().split('.')[1]?.length > 2) {
+        throw new Error('Amount cannot have more than 2 decimal places');
+      }
+      return true;
+    }),
+
+  body('description')
+    .trim()
+    .notEmpty()
+    .withMessage('Description is required')
+    .isLength({ min: 3, max: 200 })
+    .withMessage('Description must be between 3 and 200 characters'),
+
+  body('category')
+    .optional()
+    .isMongoId()
+    .withMessage('Invalid category ID format'),
+
+  body('paymentMethod')
+    .optional()
+    .isIn([
+      'CASH',
+      'CREDIT_CARD',
+      'DEBIT_CARD',
+      'UPI',
+      'NET_BANKING',
+      'WALLET',
+      'OTHER',
+    ])
+    .withMessage('Invalid payment method'),
+
+  body('date')
+    .optional()
+    .isISO8601()
+    .withMessage('Invalid date format. Use ISO 8601 format (YYYY-MM-DD)')
+    .custom((value) => {
+      const date = new Date(value);
+      const now = new Date();
+      if (date > now) {
+        throw new Error('Date cannot be in the future');
+      }
+      return true;
+    }),
+
+  body('tags')
+    .optional()
+    .isArray()
+    .withMessage('Tags must be an array')
+    .custom((value) => {
+      if (value && value.length > 10) {
+        throw new Error('Cannot add more than 10 tags to an expense');
+      }
+      return true;
+    }),
+
+  body('tags.*').optional().isMongoId().withMessage('Invalid tag ID format'),
+
+  // Add any custom async validations if needed
+  // For example, checking if categories and tags exist
+  body('category').custom(async (categoryId, { req }) => {
+    if (!categoryId) return true;
+    const Category = require('../models/category.model.js').default;
+    const category = await Category.findOne({
+      _id: categoryId,
+      $or: [{ user: req.user.id }, { isGlobal: true }],
+    });
+    if (!category) {
+      throw new Error('Category not found or not accessible');
+    }
+    return true;
+  }),
+
+  body('tags').custom(async (tags, { req }) => {
+    if (!tags || !Array.isArray(tags) || tags.length === 0) return true;
+    const Tag = require('../models/tag.model.js').default;
+    const foundTags = await Tag.find({
+      _id: { $in: tags },
+      $or: [{ user: req.user.id }, { isGlobal: true }],
+    });
+    if (foundTags.length !== tags.length) {
+      throw new Error('One or more tags are invalid or not accessible');
+    }
+    return true;
+  }),
+];
+
 export const validate = (req, res, next) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {

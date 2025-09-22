@@ -1,4 +1,4 @@
-import { getCache, setCache } from '../config/redis.js';
+import { getCache, setCache } from '../helper/cache.js';
 import logger from '../helper/logger.js';
 
 /**
@@ -11,12 +11,21 @@ export const cacheMiddleware = (prefix, expiration) => {
   return async (req, res, next) => {
     try {
       // Skip caching for non-GET requests
-      if (req.method !== 'GET') {
+      if (req.method !== 'GET' || !req.user) {
+        logger.debug('Cache skip: Non-GET request or unauthenticated user');
         return next();
       }
 
-      // Create cache key from prefix and URL
-      const cacheKey = `${prefix}:${req.originalUrl}`;
+      // Generate a more specific cache key including user and query params
+      const queryString = Object.entries(req.query)
+        .sort()
+        .map(([key, value]) => `${key}=${value}`)
+        .join('&');
+
+      // Create cache key that includes user ID and query parameters
+      const cacheKey = `${prefix}:user:${req.user.id}:${req.path}${
+        queryString ? ':' + queryString : ''
+      }`;
 
       // Try to get data from cache
       const cachedData = await getCache(cacheKey);
