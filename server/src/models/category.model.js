@@ -14,7 +14,9 @@ const categorySchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: function () {
+        return !this.isGlobal; // User is required only for non-global categories
+      },
     },
     color: {
       type: String,
@@ -24,15 +26,31 @@ const categorySchema = new mongoose.Schema(
       type: String,
       default: 'default',
     },
+    isGlobal: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
-     versionKey: false, // Disable __v field
+    versionKey: false, // Disable __v field
   }
 );
 
-// Ensure uniqueness of category names per user
-categorySchema.index({ name: 1, user: 1 }, { unique: true });
+// Compound index for uniqueness based on name and user/global status
+categorySchema.index(
+  {
+    name: 1,
+    isGlobal: 1,
+    user: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      $or: [{ isGlobal: true }, { isGlobal: false, user: { $exists: true } }],
+    },
+  }
+);
 
 const Category = mongoose.model('Category', categorySchema);
 

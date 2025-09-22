@@ -41,6 +41,38 @@ export const loginValidation = [
   body('password').trim().notEmpty().withMessage('Password is required'),
 ];
 
+export const createCategoryValidation = [
+  body('name')
+    .trim()
+    .notEmpty()
+    .withMessage('Category name is required')
+    .isLength({ min: 2, max: 50 })
+    .withMessage('Category name must be between 2 and 50 characters'),
+
+  body('description')
+    .optional()
+    .trim()
+    .isLength({ max: 200 })
+    .withMessage('Description cannot exceed 200 characters'),
+
+  body('color')
+    .optional()
+    .trim()
+    .matches(/^#[0-9A-Fa-f]{6}$/)
+    .withMessage('Color must be a valid hex color code (e.g., #FF0000)'),
+
+  body('icon')
+    .optional()
+    .trim()
+    .isLength({ min: 1, max: 50 })
+    .withMessage('Icon name must be between 1 and 50 characters'),
+
+  body('isGlobal')
+    .optional()
+    .isBoolean()
+    .withMessage('isGlobal must be a boolean value'),
+];
+
 export const createTagValidation = [
   body('name')
     .trim()
